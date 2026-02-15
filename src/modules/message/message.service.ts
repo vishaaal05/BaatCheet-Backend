@@ -1,4 +1,5 @@
 import { prisma } from "../../libs/prisma";
+import { getIO } from "../../libs/socket";
 
 export async function sendMessageService(params: {
     conversationId: number;
@@ -32,6 +33,11 @@ export async function sendMessageService(params: {
         },
     });
 
+    const io = getIO();
+
+    io.to(`conversation_${conversationId}`)
+        .emit("message:new", message);
+
     const others = await prisma.conversationMember.findMany({
         where: {
             conversationId,
@@ -50,4 +56,45 @@ export async function sendMessageService(params: {
     }
 
     return message;
+}
+
+export async function markReadService(
+    conversationId: number,
+    userId: number
+) {
+    const now = new Date();
+
+    // ✅ mark all delivered messages as read
+    await prisma.messageStatus.updateMany({
+        where: {
+            userId,
+            message: { conversationId },
+            readAt: null,
+        },
+        data: { readAt: now },
+    });
+
+    // ✅ update member pointer
+    await prisma.conversationMember.update({
+        where: {
+            userId_conversationId: {
+                userId,
+                conversationId,
+            },
+        },
+        data: {
+            lastReadAt: now,
+        },
+    });
+
+    // ✅ emit read receipt
+    const io = getIO();
+    io.to(`conversation_${conversationId}`)
+        .emit("message:read", {
+            conversationId,
+            userId,
+            readAt: now,
+        });
+
+    return { ok: true };
 }

@@ -28,10 +28,7 @@ export async function signupService(data: {
   return { user, token };
 }
 
-export async function loginService(data: {
-  email: string;
-  password: string;
-}) {
+export async function loginService(data: { email: string; password: string }) {
   const user = await prisma.user.findUnique({
     where: { email: data.email },
   });

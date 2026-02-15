@@ -1,8 +1,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../../middleware/auth.middleware";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { sendMessageService } from "./message.service";
-import { getIO } from "../../libs/socket";
+import { markReadService, sendMessageService } from "./message.service";
 
 export const sendMessageController = asyncHandler(
     async (req: AuthRequest, res: Response) => {
@@ -16,12 +15,22 @@ export const sendMessageController = asyncHandler(
             clientId,
         });
 
-        const io = getIO();
-
-        io.to(`conversation_${conversationId}`)
-            .emit("message:new", msg);
-
-
         res.json(msg);
     }
 );
+
+export const markReadController = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const userId = req.userId!;
+    const conversationId = Number(req.params.id);
+
+    console.log("Marking read for conversation", conversationId, "and user", userId);
+    const r = await markReadService(
+      conversationId,
+      userId
+    );
+
+    res.json(r);
+  }
+);
+
