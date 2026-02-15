@@ -1,0 +1,150 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  name       String
+  email      String    @unique
+  password   String
+  avatar     String?
+  bio        String?
+  lastSeenAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  messages         Message[]
+  memberships      ConversationMember[]
+  messageStatuses  MessageStatus[]
+  messageReactions MessageReaction[]
+
+  devices   UserDevice[]
+  blockedBy UserBlock[]  @relation("blocked")
+  blocking  UserBlock[]  @relation("blocker")
+}
+
+model UserDevice {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  deviceId  String   @unique
+  pushToken String?
+  platform  String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserBlock {
+  id        Int      @id @default(autoincrement())
+  blockerId Int
+  blockedId Int
+  createdAt DateTime @default(now())
+
+  blocker User @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+}
+
+model Conversation {
+  id        Int      @id @default(autoincrement())
+  isGroup   Boolean  @default(false)
+  title     String?
+  avatar    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  members  ConversationMember[]
+  messages Message[]
+
+  @@index([createdAt])
+}
+
+model ConversationMember {
+  id             Int @id @default(autoincrement())
+  userId         Int
+  conversationId Int
+
+  role            String    @default("member")
+  mutedUntil      DateTime?
+  lastReadAt      DateTime?
+  lastDeliveredAt DateTime?
+  joinedAt        DateTime  @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, conversationId])
+  @@index([conversationId])
+}
+
+model Message {
+  id             Int @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+
+  type      String  @default("text")
+  text      String?
+  mediaUrl  String?
+  mediaMeta Json?
+
+  replyToId       Int?
+  forwardedFromId Int?
+
+  clientId        String?
+  createdAt       DateTime  @default(now())
+  editedAt        DateTime?
+  deletedForAllAt DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  replyTo Message?  @relation("reply", fields: [replyToId], references: [id])
+  replies Message[] @relation("reply")
+
+  reactions MessageReaction[]
+  statuses  MessageStatus[]
+
+  @@unique([conversationId, clientId])
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model MessageStatus {
+  id        Int @id @default(autoincrement())
+  messageId Int
+  userId    Int
+
+  deliveredAt DateTime?
+  readAt      DateTime?
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, messageId])
+}
+
+model MessageReaction {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  userId    Int
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+}
