@@ -1,7 +1,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../../middleware/auth.middleware";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { markReadService, sendMessageService } from "./message.service";
+import { getMessagesService, markReadService, sendMessageService } from "./message.service";
 
 export const sendMessageController = asyncHandler(
     async (req: AuthRequest, res: Response) => {
@@ -34,3 +34,20 @@ export const markReadController = asyncHandler(
   }
 );
 
+export const getMessagesController = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const userId = req.userId!;
+    const conversationId = Number(req.params.id);
+
+    if (!conversationId) {
+      return res.status(400).json({ message: "Invalid conversation id" });
+    }
+
+    const messages = await getMessagesService(
+      conversationId,
+      userId
+    );
+
+    res.json(messages);
+  }
+);

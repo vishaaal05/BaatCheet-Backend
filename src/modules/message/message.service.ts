@@ -16,7 +16,7 @@ export async function sendMessageService(params: {
                 userId: senderId,
                 conversationId,
             },
-        },
+        }, 
     });
 
     if (!member) {
@@ -97,4 +97,44 @@ export async function markReadService(
         });
 
     return { ok: true };
+}
+
+export async function getMessagesService(
+  conversationId: number,
+  userId: number
+) {
+  const member = await prisma.conversationMember.findUnique({
+    where: {
+      userId_conversationId: {
+        userId,
+        conversationId,
+      },
+    },
+  });
+
+  if (!member) {
+    throw new Error("Not a member of this conversation");
+  }
+
+  const messages = await prisma.message.findMany({
+    where: {
+      conversationId,
+      deletedForAllAt: null,
+    },
+    orderBy: {
+      createdAt: "desc", 
+    },
+    take: 50, 
+    include: {
+      sender: {
+        select: {
+          id: true,
+          name: true,
+          avatar: true,
+        },
+      },
+    },
+  });
+
+  return messages;
 }
